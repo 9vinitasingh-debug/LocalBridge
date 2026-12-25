@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>local-bridge</title>
+    <script type="module" src="/src/main.jsx"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      body { background: #0f0f12; color: #eaeaea; height: 100vh; overflow: hidden; }
+      .app { display: flex; height: 100%; }
+      .sidebar { width: 260px; background: #1a1a20; border-right: 1px solid #2a2a35; display: flex; flex-direction: column; }
+      .sidebar h2 { padding: 20px; font-size: 18px; color: #fff; border-bottom: 1px solid #2a2a35; }
+      .nav { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+      .nav button { text-align: left; padding: 10px 14px; background: transparent; border: none; color: #a0a0b0; cursor: pointer; border-radius: 6px; font-size: 14px; }
+      .nav button.active { background: #2a2a35; color: #fff; }
+      .nav button:hover { background: #242430; }
+      .main { flex: 1; overflow-y: auto; padding: 24px; }
+      .card { background: #1a1a20; border: 1px solid #2a2a35; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+      .card h3 { margin-bottom: 12px; color: #fff; font-size: 16px; }
+      .input-group { margin-bottom: 14px; }
+      .input-group label { display: block; font-size: 12px; color: #888; margin-bottom: 6px; }
+      .input-group input, .input-group select { width: 100%; padding: 10px; background: #101014; border: 1px solid #333; border-radius: 6px; color: #eaeaea; font-size: 14px; }
+      .input-group input:focus { outline: none; border-color: #4f46e5; }
+      .btn { padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; }
+      .btn-primary { background: #4f46e5; color: #fff; }
+      .btn-primary:hover { background: #4338ca; }
+      .btn-danger { background: #b91c1c; color: #fff; }
+      .btn-danger:hover { background: #991b1b; }
+      .btn-success { background: #059669; color: #fff; }
+      .btn-success:hover { background: #047857; }
+      table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+      th, td { text-align: left; padding: 10px; border-bottom: 1px solid #2a2a35; color: #c0c0d0; }
+      th { color: #888; font-size: 12px; text-transform: uppercase; }
+      .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; text-transform: uppercase; }
+      .badge-ready { background: #059669; color: #fff; }
+      .badge-downloading { background: #d97706; color: #fff; }
+      .badge-error { background: #b91c1c; color: #fff; }
+      .badge-pending { background: #4f46e5; color: #fff; }
+      .badge-serving { background: #2563eb; color: #fff; }
+      .toast { position: fixed; bottom: 20px; right: 20px; background: #1a1a20; border: 1px solid #2a2a35; padding: 12px 16px; border-radius: 8px; color: #eaeaea; }
+      .hidden { display: none; }
+      h1 { font-size: 22px; margin-bottom: 8px; color: #fff; }
+      p.subtitle { color: #888; margin-bottom: 20px; font-size: 14px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+      .model-card { background: #1a1a20; border: 1px solid #2a2a35; border-radius: 10px; padding: 16px; }
+      .model-card h4 { color: #fff; margin-bottom: 6px; font-size: 15px; }
+      .model-card p { color: #888; font-size: 13px; margin-bottom: 10px; }
+      .actions { display: flex; gap: 8px; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="sidebar">
+        <h2>local-bridge</h2>
+        <div class="nav">
+          <button onclick="showTab('library')" id="nav-library" class="active">Library</button>
+          <button onclick="showTab('browse')" id="nav-browse">Browse Models</button>
+          <button onclick="showTab('install')" id="nav-install">Install Model</button>
+          <button onclick="showTab('settings')" id="nav-settings">Settings</button>
+        </div>
+      </div>
+      <div class="main">
+        <div id="tab-library">
+          <h1>Model Library</h1>
+          <p class="subtitle">Installed models and their serving status</p>
+          <table id="library-table">
+            <thead>
+              <tr><th>Name</th><th>Type</th><th>Images</th><th>Status</th><th>Port</th><th>Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div id="tab-browse" class="hidden">
+          <h1>Browse Hugging Face</h1>
+          <p class="subtitle">Search and discover models from Hugging Face Hub</p>
+          <div class="input-group">
+            <label>Search</label>
+            <input type="text" id="browse-query" placeholder="e.g. llama, mistral, stable-diffusion" />
+          </div>
+          <div class="input-group">
+            <label>Task</label>
+            <select id="browse-task">
+              <option value="">All tasks</option>
+              <option value="text-generation">Text Generation (LLM)</option>
+              <option value="text-to-image">Text-to-Image (Diffusion)</option>
+              <option value="image-to-text">Image-to-Text</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="browseModels()">Search</button>
+          <div class="grid" id="browse-results"></div>
+        </div>
+
+        <div id="tab-install" class="hidden">
+          <h1>Install Model</h1>
+          <p class="subtitle">Download from Hugging Face or a custom URL</p>
+          <div class="input-group">
+            <label>Model Name (alias)</label>
+            <input type="text" id="install-name" placeholder="my-llama-8b" />
+          </div>
+          <div class="input-group">
+            <label>Source</label>
+            <select id="install-source" onchange="toggleInstallSource()">
+              <option value="hf">Hugging Face Hub</option>
+              <option value="url">Custom URL</option>
+            </select>
+          </div>
+          <div class="input-group" id="install-hf-fields">
+            <label>HF Repo ID</label>
+            <input type="text" id="install-repo" placeholder="meta-llama/Llama-3.1-8B-Instruct" />
+            <label>Filename</label>
+            <input type="text" id="install-filename" placeholder="model.q4_K_M.gguf" />
+          </div>
+          <div class="input-group" id="install-url-fields" style="display:none">
+            <label>Download URL</label>
+            <input type="text" id="install-url" placeholder="https://example.com/model.gguf" />
+          </div>
+          <div class="input-group">
+            <label>Model Type</label>
+            <select id="install-type">
+              <option value="llm">LLM (text only)</option>
+              <option value="diffusion">Diffusion (supports images)</option>
+            </select>
+            <p style="font-size:12px;color:#888;margin-top:6px">LLM models do not accept image input. Diffusion models support images.</p>
+          </div>
+          <button class="btn btn-primary" onclick="installModel()">Install</button>
+          <div id="install-status"></div>
+        </div>
+
+        <div id="tab-settings" class="hidden">
+          <h1>Settings</h1>
+          <p class="subtitle">Configure API base URLs for your CLI tools</p>
+          <div class="card">
+            <h3>Connect your CLI tools</h3>
+            <p>Point your tools to <code>http://localhost:8000</code>:</p>
+            <div class="input-group">
+              <label>Codex (OpenAI-compatible)</label>
+              <input type="text" value="CODEX_API_BASE=http://localhost:8000/v1" readonly />
+            </div>
+            <div class="input-group">
+              <label>Claude Code (Anthropic-compatible)</label>
+              <input type="text" value="ANTHROPIC_BASE_URL=http://localhost:8000" readonly />
+            </div>
+            <div class="input-group">
+              <label>Gemini CLI</label>
+              <input type="text" value="http://localhost:8000/v1beta" readonly />
+            </div>
+            <div class="input-group">
+              <label>llama.cpp server binary path</label>
+              <input type="text" id="settings-llama-bin" placeholder="./llama.cpp/llama-server" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      const API = "http://127.0.0.1:8000";
+
+      function showTab(tab) {
+        document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.add("hidden"));
+        document.querySelectorAll('.nav button').forEach(b => b.classList.remove("active"));
+        document.getElementById(`tab-${tab}`).classList.remove("hidden");
+        document.getElementById(`nav-${tab}`).classList.add("active");
+        if (tab === "library") loadLibrary();
+      }
+
+      async function loadLibrary() {
+        const res = await fetch(`${API}/library`);
+        const models = await res.json();
+        const tbody = document.querySelector("#library-table tbody");
+        tbody.innerHTML = "";
+        for (const m of models) {
+          const tr = document.createElement("tr");
+          const badgeClass = `badge-${m.status}`;
+          tr.innerHTML = `
+            <td><strong>${m.name}</strong></td>
+            <td>${m.model_type}</td>
+            <td>${m.supports_image ? "Yes" : "No"}</td>
+            <td><span class="badge ${badgeClass}">${m.status}</span></td>
+            <td>${m.port || "-"}</td>
+            <td>
+              ${m.status === "ready" ? `<button class="btn btn-success btn-sm" onclick="serveModel(${m.id})">Serve</button>` : ""}
+              ${m.status === "serving" ? `<button class="btn btn-danger btn-sm" onclick="stopModel(${m.id})">Stop</button>` : ""}
+              <button class="btn btn-danger btn-sm" style="padding:6px 10px;font-size:12px" onclick="deleteModel(${m.id})">Delete</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      async function browseModels() {
+        const query = document.getElementById("browse-query").value;
+        const task = document.getElementById("browse-task").value;
+        const res = await fetch(`${API}/models/search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, task, limit: 20 }),
+        });
+        const results = await res.json();
+        const container = document.getElementById("browse-results");
+        container.innerHTML = "";
+        for (const r of results) {
+          const card = document.createElement("div");
+          card.className = "model-card";
+          card.innerHTML = `
+            <h4>${r.name}</h4>
+            <p>${r.repo_id}</p>
+            <p>Task: ${r.task || "unknown"} | Downloads: ${r.downloads || 0}</p>
+            <div class="actions">
+              <button class="btn btn-primary btn-sm" onclick="installFromBrowse('${r.repo_id}', '${r.name}', 'llm')">Install</button>
+            </div>
+          `;
+          container.appendChild(card);
+        }
+      }
+
+      async function installFromBrowse(repoId, displayName, type) {
+        document.getElementById("install-name").value = displayName;
+        document.getElementById("install-source").value = "hf";
+        document.getElementById("install-repo").value = repoId;
+        document.getElementById("install-type").value = type;
+        toggleInstallSource();
+        showTab("install");
+      }
+
+      function toggleInstallSource() {
+        const source = document.getElementById("install-source").value;
+        document.getElementById("install-hf-fields").style.display = source === "hf" ? "block" : "none";
+        document.getElementById("install-url-fields").style.display = source === "url" ? "block" : "none";
+      }
+
+      async function installModel() {
+        const payload = {
+          name: document.getElementById("install-name").value,
+          source: document.getElementById("install-source").value,
+          repo_id: document.getElementById("install-repo").value || null,
+          filename: document.getElementById("install-filename").value || null,
+          download_url: document.getElementById("install-url").value || null,
+          model_type: document.getElementById("install-type").value,
+        };
+        const res = await fetch(`${API}/models/install`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const m = await res.json();
+        document.getElementById("install-status").innerHTML = `<div class="toast">Installing "${m.name}" (ID: ${m.id})</div>`;
+        setTimeout(() => { document.getElementById("install-status").innerHTML = ""; }, 4000);
+        setTimeout(loadLibrary, 3000);
+      }
+
+      async function serveModel(id) {
+        await fetch(`${API}/library/${id}/serve`, { method: "POST", body: JSON.stringify({ model_id: id }) });
+        loadLibrary();
+      }
+
+      async function stopModel(id) {
+        await fetch(`${API}/library/${id}/stop`, { method: "POST" });
+        loadLibrary();
+      }
+
+      async function deleteModel(id) {
+        if (!confirm("Delete this model?")) return;
+        await fetch(`${API}/library/${id}/delete`, { method: "DELETE" });
+        loadLibrary();
+      }
+
+      showTab("library");
+    </script>
+  </body>
+</html>
+

@@ -1,0 +1,20 @@
+{
+  "name": "local-bridge",
+  "productName": "local-bridge",
+  "version": "0.1.0",
+  "description": "Local LLM/Diffusion Ecosystem - OpenAI, Anthropic, Gemini compatible",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "concurrently \"vite\" \"electron .\"",
+    "build": "vite build && electron-builder",
+    "start": "electron ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0",
+    "vite": "^5.0.0",
+    "concurrently": "^8.0.0"
+  }
+}
+
